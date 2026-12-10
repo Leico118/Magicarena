@@ -75,6 +75,19 @@ jobs:
           for w in 400 500 700; do curl -fsSL -o $F/alegreya-sans-$w.woff2 "https://cdn.jsdelivr.net/npm/@fontsource/alegreya-sans@5/files/alegreya-sans-latin-$w-normal.woff2"; done
           for w in 500 700 800; do curl -fsSL -o $F/alegreya-sans-sc-$w.woff2 "https://cdn.jsdelivr.net/npm/@fontsource/alegreya-sans-sc@5/files/alegreya-sans-sc-latin-$w-normal.woff2"; done
 
+      - name: Préparer la version web (iPhone et navigateur)
+        if: env.SKIP != '1'
+        run: |
+          rm -rf site && mkdir site && cp -r app/src/main/assets/. site/
+          for f in manifest.webmanifest sw.js web-icon-192.png web-icon-512.png apple-touch-icon.png; do if [ -f "$f" ]; then cp "$f" site/; fi; done
+          touch site/.nojekyll
+          find site -type f | sort
+
+      - uses: actions/upload-pages-artifact@v3
+        if: env.SKIP != '1'
+        with:
+          path: site
+
       - name: Compiler
         if: env.SKIP != '1'
         run: gradle assembleRelease --no-daemon --stacktrace
@@ -100,3 +113,18 @@ jobs:
           name: Magic Arena ${{ env.V }}
           files: Magicarena-${{ env.V }}.apk
           overwrite_files: true
+
+  web:
+    needs: apk
+    if: always() && needs.apk.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Mettre en ligne la version web
+        id: deploy
+        uses: actions/deploy-pages@v4
